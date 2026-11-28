@@ -52,6 +52,9 @@ namespace SumikkoCompanion
         // that was stopped): every poll of a live instance asks those drivers again, so the
         // microphone is not left in use until the app quits.
         private static readonly List<NativeSignals> Retired = new List<NativeSignals>();
+        // Asks them on its own as well, while any are left: nothing is polled while the companion
+        // is hidden, yet the audio settings (and a device test) can still be used from the tray.
+        private static System.Windows.Threading.DispatcherTimer retiredTimer;
         // A running capture hands back a buffer every 40 ms, silence included. Nothing for this
         // long means the device went away or its driver stopped without saying so. It is long
         // enough for a device that is slow to start (a Bluetooth headset switching profiles).
@@ -171,6 +174,22 @@ namespace SumikkoCompanion
                     old.CleanupAttempts++;
                     if (old.StopMicrophone()) Retired.RemoveAt(i);
                 }
+                if (Retired.Count == 0 && retiredTimer != null) retiredTimer.Stop();
+            }
+        }
+
+        private static void Retire(NativeSignals signals)
+        {
+            lock (Retired)
+            {
+                Retired.Add(signals);
+                // On the thread that let it go (the UI thread), which keeps running while hidden.
+                if (retiredTimer == null)
+                {
+                    retiredTimer = new System.Windows.Threading.DispatcherTimer { Interval = CleanupRetryInterval };
+                    retiredTimer.Tick += delegate { ServiceRetired(); };
+                }
+                retiredTimer.Start();
             }
         }
 
@@ -684,9 +703,9 @@ namespace SumikkoCompanion
             if (disposed) return;
             disposed = true;
             // A failed driver release is retried without blocking the UI thread: a few times now,
-            // then by the polls of the instances still in use.
+            // then by a timer and the polls of the instances still in use.
             for (int attempt = 0; attempt < 3 && !StopMicrophone(); attempt++) { }
-            if (microphoneCleanupPending) lock (Retired) Retired.Add(this);
+            if (microphoneCleanupPending) Retire(this);
             ReleaseMeter();
             AudioLevel = 0;
             AudioStatus = "Off";

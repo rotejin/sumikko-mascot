@@ -388,6 +388,19 @@ internal static class RegressionTests
             }
         }
         Assert(!retired.CleanupPending,"the companion's own polls release it once the driver lets go");
+
+        // While the companion is hidden nothing polls; the dispatcher alone still lets it go.
+        var whileHidden=new NativeSignals();
+        SetMicrophoneStuck(whileHidden,true);
+        whileHidden.Dispose();
+        SetMicrophoneStuck(whileHidden,false);
+        var frame=new System.Windows.Threading.DispatcherFrame();
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        var check=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(20) };
+        check.Tick+=delegate { if(!whileHidden.CleanupPending || watch.ElapsedMilliseconds>2000) { check.Stop(); frame.Continue=false; } };
+        check.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        Assert(!whileHidden.CleanupPending,"with nothing polling (the companion hidden) it is still released once the driver lets go");
     }
 
     // A capture that stops handing back buffers without an error. No driver is called: the
