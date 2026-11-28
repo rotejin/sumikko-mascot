@@ -31,6 +31,57 @@ internal static class CharacterChecks
         assert(wrong.Problems.Count == 7 && wrong.Describe() == builtIn.Describe(),
             "a mistake in character.txt is reported and leaves the built-in value in place");
 
+        // Numbers that read but cannot be drawn: each is reported, and the built-in values stay.
+        string[][] undrawable =
+        {
+            new[] { "keyForearm = 0" },
+            new[] { "keyCuffAxis = 1, 0" },
+            new[] { "keyCuffAxis = .5, 2" },
+            new[] { "mouseWristY = 500" },
+            new[] { "mouseWristY = 1200" },
+            new[] { "mouseShoulderY = 840" },
+            new[] { "mouseShoulderY = -5" },
+            new[] { "nearLidCurve = 1,1, 2,2, 3,3, 4,4, 5,5, 6,6, 7,7", "nearLidLower = 1,1, 2,2, 3,3" },
+            new[] { "farLidCurve = 1,1, 2,2, 3,3, 4,4, 5,5, 6,6" },
+            new[] { "nearLidLower = 1,1, 2,2, 3,3" },
+            new[] { "ahogeBase = 10,10, 10,10, 20,20", "ahogeTip = 1,1, 2,2, 3,3" },
+            new[] { "keyHandEdge = 945.7,734.7, 900,700" },
+            new[] { "headArea = 520,300, 0,300" },
+            new[] { "mouthRegion = 709,477, 36,0" },
+            new[] { "pursedMouth = 0,19" },
+            new[] { "mouthCover = 40,-1" },
+        };
+        string kept = null;
+        foreach (string[] lines in undrawable)
+        {
+            var odd = new CharacterProfile();
+            odd.Read(lines);
+            if (odd.Problems.Count == 0 || odd.Describe() != builtIn.Describe()) { kept = string.Join("; ", lines); break; }
+        }
+        assert(kept == null, "numbers in character.txt that cannot be drawn are reported and the built-in values kept" +
+            (kept != null ? " (" + kept + ")" : ""));
+        var curved = new CharacterProfile();
+        curved.Read(new[] { "nearLidCurve = 1,1, 2,2, 3,3, 4,4, 5,5, 6,6", "nearLidLower = 1,1, 2,2, 3,3" });
+        assert(curved.Problems.Count == 0 && curved.Numbers("nearLidCurve").Length == 12 && curved.Numbers("nearLidLower").Length == 6,
+            "a lid curve of exactly six points with its lower lid of three is taken as it is");
+        bool namesRefused = true;
+        foreach (string name in new[] { "..", ".", "a\"b.png", "a\tb.png", "a<b.png", "sub\\eyes.png", "sub/eyes.png", "c:eyes.png" })
+        {
+            var named = new CharacterProfile();
+            named.Read(new[] { "closedEyesImage = " + name, "keyForearm = 150", "name = after" });
+            if (named.Problems.Count != 1 || !String.IsNullOrEmpty(named.ClosedEyesImage) || named.Name != "after" ||
+                named.Number("keyForearm") != 150) namesRefused = false;
+        }
+        assert(namesRefused, "an image name with a folder part, \".\" or \"..\", or a character Windows forbids is refused, and the rest of the file is still read");
+        var startsAnyway = new CharacterProfile();
+        startsAnyway.Read(new[] { "mouseWristY = 1200", "keyForearm = 0", "keyCuffAxis = 1, 0", "headArea = 520,300, 0,0" });
+        var safe = new CharacterView(assets, startsAnyway);
+        safe.Measure(new Size(1469, 1071));
+        safe.Arrange(new Rect(0, 0, 1469, 1071));
+        for (int i = 0; i <= 120; i++) safe.Tick(i / 60.0, 1.0 / 60, i % 9 == 1, i == 50, Math.Sin(i * .1), 0, .1, false, false, i == 30);
+        safe.UpdateLayout();
+        assert(startsAnyway.Problems.Count == 4, "a character with numbers that cannot be drawn still starts, with the built-in values");
+
         // A character's own built-in motion values, and artwork without the optional parts.
         var plain = new CharacterProfile();
         plain.Read(new[] { "neck =", "ahogeBase =", "ahogeTip =", "collar =", "mouseShoulderLine =", "mouseShoulderCut =",

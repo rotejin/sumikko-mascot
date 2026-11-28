@@ -16,6 +16,8 @@ All notable changes to this project are recorded here.
 - 一時的に隠している間にキャラクターを切り替えると、表示した時のあいさつが出なかったのを直しました。
 - ペンやタッチでキャラを動かそうとした時に、アプリが落ちることがあり得たのを防ぎました。
 - 「キャラクターのフォルダを開く」は、Windows の `explorer.exe` をフルパスで起動するようにしました。
+- `character.txt` の値の確かめを増やしました。数値としては読めても描けない値（袖口までの長さが 0、袖口の向きの長さが 1 でない・y が 0、肩の線が手首の線より下や画像の外、まぶたの曲線の点の数が違う・下まぶたと片方だけ、アホ毛の根元の 2 点が同じ、手と袖口の境目の点が手を回す中心と同じ、だ円の半径が 0 以下）は、黙って描画が崩れたり、起動・切り替えに失敗したりする代わりに、「読めないところ」として知らせ、見本の値を使います。
+- `closedEyesImage`・`openMouthImage` に Windows で使えない文字があると、その行から後が読まれなかったのを、その行だけを問題にするようにしました。`.` と `..` も受け付けません。
 
 ### English
 
@@ -28,6 +30,8 @@ All notable changes to this project are recorded here.
 - Switching characters while the mascot is hidden no longer skips the hello when it is shown again.
 - Dragging the mascot with a pen or touch can no longer crash the app.
 - "Open the character folder" starts Windows' `explorer.exe` by its full path.
+- `character.txt` is checked further. Numbers that read but cannot be drawn (a forearm length of 0, a cuff direction whose length is not 1 or whose y is 0, a shoulder line not above the wrist line or outside the picture, a lid curve with the wrong number of points or without its lower lid, an ahoge root line whose two points are the same, a hand edge point on the hand's turning point, an ellipse radius of 0 or less) are now reported as problems and the built-in values used, instead of the drawing quietly breaking or the character failing to start or switch.
+- A character Windows does not allow in `closedEyesImage` or `openMouthImage` no longer stops the rest of the file from being read; only that line is reported. `.` and `..` are refused too.
 
 ## [0.1.1] - 2026-11-18
 
