@@ -9,11 +9,25 @@ All notable changes to this project are recorded here.
 
 - 「動きの調整」の画面を、画面に収まる大きさで開くようにしました。1920×1080・150% 表示などでは、画面の上下（下の「閉じる」のボタンなど）がはみ出していました。
 - あくびの途中で「動きを抑える」を ON にしたり、マウスの移動範囲の画面を開いたりすると、あくびの涙が消えずに残るのを直しました。
+- 起動できない時（見本の画像を読み込めないなど）に、何も言わずに終わっていたのを、理由を表示するようにしました。動作中に思わぬ問題が起きた時も、知らせてから終了します。
+- 前回のキャラクターを表示できずに見本へ戻した時は、通知で知らせるようにしました。キャラクターの切り替えに失敗した時は、本当の理由を出し、目と口を 2 枚に分けた画像（`eyes-closed.png`・`mouth-open.png`）の場合も案内するようにしました。
+- 動きの調整を読み込めなかった時の案内に、実際のファイル名（キャラクターごとの `tuning-<フォルダ名>.txt`）を出すようにしました。
+- アプリの起動中に、ソースが変わった状態で `Start.cmd` を開くと、警告がすぐに消えて読めなかったのを、画面を止めて読めるようにしました。
+- 一時的に隠している間にキャラクターを切り替えると、表示した時のあいさつが出なかったのを直しました。
+- ペンやタッチでキャラを動かそうとした時に、アプリが落ちることがあり得たのを防ぎました。
+- 「キャラクターのフォルダを開く」は、Windows の `explorer.exe` をフルパスで起動するようにしました。
 
 ### English
 
 - The motion tuning window now shrinks to fit the screen. At large display scales (for example 1920 × 1080 at 150%) its top and bottom, including the Close button, were off screen.
 - The tear of a yawn no longer stays on the face when reduced motion is switched on, or the mouse range window is opened, in the middle of the yawn.
+- When the app cannot start (for example the sample artwork cannot be read) it now says why instead of quietly ending, and an unexpected problem while running is reported before the app closes.
+- A notification now says when the character chosen last time could not be shown and the sample is shown instead. A failed character switch gives the real reason and also mentions the split images (`eyes-closed.png` and `mouth-open.png`).
+- The message about tuning that could not be read names the actual file (`tuning-<folder>.txt` for an added character).
+- When `Start.cmd` is opened while the app is running and the source has changed, its window now stays open so the warning can be read.
+- Switching characters while the mascot is hidden no longer skips the hello when it is shown again.
+- Dragging the mascot with a pen or touch can no longer crash the app.
+- "Open the character folder" starts Windows' `explorer.exe` by its full path.
 
 ## [0.1.1] - 2026-11-18
 
