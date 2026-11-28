@@ -47,6 +47,16 @@ namespace SumikkoCompanion
         private DateTime nextCleanupUtc;
         // How often Poll has asked the driver to release the microphone (for the checks).
         internal int CleanupAttempts { get; private set; }
+        internal bool CleanupPending { get { return microphoneCleanupPending; } }
+        // Instances disposed while their driver still held the microphone (e.g. a device test
+        // that was stopped): every poll of a live instance asks those drivers again, so the
+        // microphone is not left in use until the app quits.
+        private static readonly List<NativeSignals> Retired = new List<NativeSignals>();
+        // A running capture hands back a buffer every 40 ms, silence included. Nothing for this
+        // long means the device went away or its driver stopped without saying so. It is long
+        // enough for a device that is slow to start (a Bluetooth headset switching profiles).
+        internal static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(5);
+        // When the last buffer came back from the microphone.
         private DateTime lastMicrophonePeakUtc;
         private AudioSource source;
         private string selectedDeviceId = String.Empty;
@@ -57,6 +67,10 @@ namespace SumikkoCompanion
 
         public double MouseX { get; private set; }
         public double MouseY { get; private set; }
+        // Where the pointer is, in screen pixels; false when it cannot be read (e.g. while the
+        // screen is locked). The checks put in their own, so they do not depend on the session.
+        internal delegate bool CursorReader(out int x, out int y);
+        internal CursorReader ReadCursor = ReadSystemCursor;
         public bool KeyPressed { get; private set; }
         // True for the frame in which Enter went down: the hand lands that press harder.
         public bool KeyEmphatic { get; private set; }
@@ -118,6 +132,7 @@ namespace SumikkoCompanion
             // A driver that is slow to give back its buffers only holds up audio: the buffers
             // stay allocated and no device is reopened until it lets go, while PollInput
             // keeps the cursor, buttons and keys updating every frame.
+            ServiceRetired();
             bool audioOnHold = ServiceMicrophoneCleanup();
             if (disposed) return;
             PollInput();
@@ -127,6 +142,7 @@ namespace SumikkoCompanion
         // The level only, for a device test that must not touch the keyboard state.
         public void PollAudioOnly()
         {
+            ServiceRetired();
             bool audioOnHold = ServiceMicrophoneCleanup();
             if (disposed || audioOnHold) return;
             PollAudio();
@@ -141,6 +157,21 @@ namespace SumikkoCompanion
             repeatAt = double.PositiveInfinity;
             KeyPressed = KeyEmphatic = KeyRepeated = false;
             MousePressed = false;
+        }
+
+        // Asks again, a few times a second, the drivers of disposed instances that still hold a microphone.
+        private static void ServiceRetired()
+        {
+            lock (Retired)
+            {
+                for (int i = Retired.Count - 1; i >= 0; i--)
+                {
+                    NativeSignals old = Retired[i];
+                    if (DateTime.UtcNow < old.nextCleanupUtc) continue;
+                    old.CleanupAttempts++;
+                    if (old.StopMicrophone()) Retired.RemoveAt(i);
+                }
+            }
         }
 
         // True while the microphone is still held by its driver (audio stays off meanwhile).
@@ -190,16 +221,25 @@ namespace SumikkoCompanion
 
         private void PollInput()
         {
-            Point cursor;
-            if (GetCursorPos(out cursor))
+            int x, y;
+            if (ReadCursor(out x, out y))
             {
-                MouseX = cursor.X;
-                MouseY = cursor.Y;
+                MouseX = x;
+                MouseY = y;
             }
 
             // GetAsyncKeyState's high bit is the current state; its low bit is unreliable.
             PollButtons(IsDown);
             PollKeyboard(IsDown, keyClock.Elapsed.TotalSeconds);
+        }
+
+        private static bool ReadSystemCursor(out int x, out int y)
+        {
+            Point cursor;
+            bool read = GetCursorPos(out cursor);
+            x = cursor.X;
+            y = cursor.Y;
+            return read;
         }
 
         // After ResetInputState a button that is already down (e.g. the double-click that
@@ -361,6 +401,14 @@ namespace SumikkoCompanion
                 {
                     AudioLevel = peak;
                     lastMicrophonePeakUtc = DateTime.UtcNow;
+                }
+                else if (DateTime.UtcNow - lastMicrophonePeakUtc > StallTimeout)
+                {
+                    // Gone quiet without an error: let it go and bind again, as after a failure.
+                    bool stopped = StopMicrophone();
+                    AudioStatus = stopped ? "Microphone unavailable: no data" : "Microphone cleanup pending";
+                    AudioLevel = 0;
+                    nextBindUtc = DateTime.UtcNow.AddSeconds(2);
                 }
                 else if ((DateTime.UtcNow - lastMicrophonePeakUtc).TotalMilliseconds > 150)
                 {
@@ -635,8 +683,10 @@ namespace SumikkoCompanion
         {
             if (disposed) return;
             disposed = true;
-            // A failed driver release is retried without blocking the UI thread.
+            // A failed driver release is retried without blocking the UI thread: a few times now,
+            // then by the polls of the instances still in use.
             for (int attempt = 0; attempt < 3 && !StopMicrophone(); attempt++) { }
+            if (microphoneCleanupPending) lock (Retired) Retired.Add(this);
             ReleaseMeter();
             AudioLevel = 0;
             AudioStatus = "Off";

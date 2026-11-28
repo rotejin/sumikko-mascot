@@ -76,6 +76,8 @@ internal static class RegressionTests
             signals.SetAudioSource(AudioSource.Off);
         }
         MicrophoneCleanupChecks();
+        RetiredMicrophoneChecks();
+        MicrophoneStallChecks();
         var view = new CharacterView(Path.Combine(Path.GetFullPath(args[0]),"assets"));
         // These checks are about the plain motion; acting has its own (ActingChecks).
         view.Scenes = false;
@@ -340,7 +342,9 @@ internal static class RegressionTests
             SetMicrophoneStuck(signals,true);
             signals.SetAudioSource(AudioSource.Off);
             Assert(signals.AudioStatus=="Microphone cleanup pending","switching audio off waits for a microphone that is still held");
-            typeof(NativeSignals).GetProperty("MouseX").GetSetMethod(true).Invoke(signals,new object[] { -54321.0 });
+            // A cursor of its own, so the check does not depend on the session (a locked screen has none).
+            int cursorReads=0;
+            signals.ReadCursor=delegate(out int x,out int y) { cursorReads++; x=1000+cursorReads; y=500; return true; };
             int attempts=signals.CleanupAttempts;
             bool pulseCleared=false;
             for(int i=0;i<10;i++)
@@ -349,7 +353,7 @@ internal static class RegressionTests
                 if(!signals.KeyPressed)pulseCleared=true;
             }
             Assert(pulseCleared,"a stalled microphone does not leave the last key press firing every frame");
-            Assert(signals.MouseX!=-54321.0,"the cursor keeps updating while the microphone is being released");
+            Assert(cursorReads==10 && signals.MouseX==1010 && signals.MouseY==500,"the cursor keeps updating while the microphone is being released");
             Assert(signals.AudioLevel==0 && signals.AudioStatus=="Microphone cleanup pending",
                 "audio stays off and no device is reopened until the driver lets go");
             Assert(signals.CleanupAttempts-attempts<=1,"a driver that holds on is asked again a few times a second, not every frame");
@@ -361,6 +365,60 @@ internal static class RegressionTests
                 System.Threading.Thread.Sleep(20);
             }
             Assert(signals.AudioStatus=="Off","audio settles once the driver releases its buffers");
+        }
+    }
+
+    // A device test closed while its driver still holds the microphone: the instance in use lets
+    // it go later, instead of the microphone staying in use until the app quits.
+    private static void RetiredMicrophoneChecks()
+    {
+        var retired=new NativeSignals();
+        SetMicrophoneStuck(retired,true);
+        retired.Dispose();
+        Assert(retired.CleanupPending,"a closed capture whose driver will not let go is not forgotten");
+        SetMicrophoneStuck(retired,false);
+        using(var live=new NativeSignals())
+        {
+            live.ReadCursor=delegate(out int x,out int y) { x=y=0; return true; };
+            var waited=System.Diagnostics.Stopwatch.StartNew();
+            while(retired.CleanupPending && waited.ElapsedMilliseconds<2000)
+            {
+                live.Poll();
+                System.Threading.Thread.Sleep(20);
+            }
+        }
+        Assert(!retired.CleanupPending,"the companion's own polls release it once the driver lets go");
+    }
+
+    // A capture that stops handing back buffers without an error. No driver is called: the
+    // handle is empty and the one buffer is a block of zeroed memory (never marked done).
+    private static void MicrophoneStallChecks()
+    {
+        var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        Type type=typeof(NativeSignals);
+        Type bufferType=type.GetNestedType("WaveBuffer",BindingFlags.NonPublic);
+        int size=System.Runtime.InteropServices.Marshal.SizeOf(type.GetNestedType("WaveHeader",BindingFlags.NonPublic));
+        MethodInfo poll=type.GetMethod("PollMicrophone",flags);
+        using(var signals=new NativeSignals())
+        {
+            object buffer=Activator.CreateInstance(bufferType,true);
+            IntPtr header=System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+            for(int i=0;i<size;i++)System.Runtime.InteropServices.Marshal.WriteByte(header,i,0);
+            bufferType.GetField("Header").SetValue(buffer,header);
+            Array buffers=Array.CreateInstance(bufferType,1);
+            buffers.SetValue(buffer,0);
+            type.GetField("microphoneBuffers",flags).SetValue(signals,buffers);
+            type.GetProperty("AudioStatus").GetSetMethod(true).Invoke(signals,new object[] { "Microphone ready" });
+            FieldInfo last=type.GetField("lastMicrophonePeakUtc",flags), nextBind=type.GetField("nextBindUtc",flags);
+            last.SetValue(signals,DateTime.UtcNow.AddSeconds(-1));
+            poll.Invoke(signals,null);
+            Assert(signals.AudioLevel==0 && signals.AudioStatus=="Microphone ready" && type.GetField("microphoneBuffers",flags).GetValue(signals)!=null,
+                "a second without a buffer only closes the mouth; the capture is kept");
+            last.SetValue(signals,DateTime.UtcNow-NativeSignals.StallTimeout-TimeSpan.FromSeconds(1));
+            poll.Invoke(signals,null);
+            Assert(signals.AudioStatus.StartsWith("Microphone unavailable",StringComparison.Ordinal) && !signals.CleanupPending &&
+                type.GetField("microphoneBuffers",flags).GetValue(signals)==null && (DateTime)nextBind.GetValue(signals)>DateTime.UtcNow,
+                "a capture that hands back nothing for several seconds is let go and bound again shortly");
         }
     }
 

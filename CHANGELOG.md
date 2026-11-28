@@ -18,6 +18,9 @@ All notable changes to this project are recorded here.
 - 「キャラクターのフォルダを開く」は、Windows の `explorer.exe` をフルパスで起動するようにしました。
 - `character.txt` の値の確かめを増やしました。数値としては読めても描けない値（袖口までの長さが 0、袖口の向きの長さが 1 でない・y が 0、肩の線が手首の線より下や画像の外、まぶたの曲線の点の数が違う・下まぶたと片方だけ、アホ毛の根元の 2 点が同じ、手と袖口の境目の点が手を回す中心と同じ、だ円の半径が 0 以下）は、黙って描画が崩れたり、起動・切り替えに失敗したりする代わりに、「読めないところ」として知らせ、見本の値を使います。
 - `closedEyesImage`・`openMouthImage` に Windows で使えない文字があると、その行から後が読まれなかったのを、その行だけを問題にするようにしました。`.` と `..` も受け付けません。
+- オーディオデバイス設定の「試す」を止めた時に、マイクのドライバがすぐに手放さないと、アプリを終了するまでマイクが使用中のまま残ることがあったのを、あとから手放すようにしました。
+- マイクが何も知らせずに音を送ってこなくなった時（機器が外れた・ドライバが止まったなど）に、口パクが止まったままになっていたのを、5 秒たったら取り直すようにしました。
+- 回帰検査が、画面のロック中などでマウスの位置を読めずに落ちることがあったのを直しました。
 
 ### English
 
@@ -32,6 +35,9 @@ All notable changes to this project are recorded here.
 - "Open the character folder" starts Windows' `explorer.exe` by its full path.
 - `character.txt` is checked further. Numbers that read but cannot be drawn (a forearm length of 0, a cuff direction whose length is not 1 or whose y is 0, a shoulder line not above the wrist line or outside the picture, a lid curve with the wrong number of points or without its lower lid, an ahoge root line whose two points are the same, a hand edge point on the hand's turning point, an ellipse radius of 0 or less) are now reported as problems and the built-in values used, instead of the drawing quietly breaking or the character failing to start or switch.
 - A character Windows does not allow in `closedEyesImage` or `openMouthImage` no longer stops the rest of the file from being read; only that line is reported. `.` and `..` are refused too.
+- Stopping a device test in the audio device window no longer leaves the microphone in use until the app quits when its driver is slow to let go; it is released later.
+- When a microphone silently stops delivering sound (unplugged, or its driver stopped), lip sync no longer stays stopped: the microphone is acquired again after 5 seconds.
+- The regression checks no longer fail when the pointer position cannot be read (for example while the screen is locked).
 
 ## [0.1.1] - 2026-11-18
 
