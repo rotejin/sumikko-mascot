@@ -66,6 +66,8 @@ namespace SumikkoCompanion
             public int MinPoints;
             public bool MayBeEmpty;
             public double[] Value;
+            // The built-in value, put back when a value read from the file cannot be drawn.
+            public double[] Default;
         }
 
         private readonly List<Entry> entries = new List<Entry>();
@@ -95,10 +97,11 @@ namespace SumikkoCompanion
             // curve of the lower lid with the eye open (it ends on the closed line too). The lid
             // line bends from the one into the other, and the closed artwork shows only where a
             // lid has passed, so no part of the closed lashes appears before the lid gets there.
-            Points("nearLidCurve", 6, true);
-            Points("nearLidLower", 3, true);
-            Points("farLidCurve", 6, true);
-            Points("farLidLower", 3, true);
+            // Exactly these numbers of points (or none): the drawing uses the curve only then.
+            ExactOrEmpty("nearLidCurve", 12);
+            ExactOrEmpty("nearLidLower", 6);
+            ExactOrEmpty("farLidCurve", 12);
+            ExactOrEmpty("farLidLower", 6);
             // The open mouth: centre and radii of the patch taken from face-expression.png,
             // and the point it is stretched from.
             Exact("mouthRegion", 709,477, 36,32);
@@ -181,9 +184,15 @@ namespace SumikkoCompanion
             Add(key, PointList, minPoints, mayBeEmpty, value);
         }
 
+        // Empty by default; when given, exactly count numbers.
+        private void ExactOrEmpty(string key, int count)
+        {
+            Add(key, count, 0, true);
+        }
+
         private void Add(string key, int count, int minPoints, bool mayBeEmpty, params double[] value)
         {
-            var entry = new Entry { Key = key, Count = count, MinPoints = minPoints, MayBeEmpty = mayBeEmpty, Value = value };
+            var entry = new Entry { Key = key, Count = count, MinPoints = minPoints, MayBeEmpty = mayBeEmpty, Value = value, Default = value };
             entries.Add(entry);
             byKey.Add(key, entry);
         }
@@ -229,7 +238,7 @@ namespace SumikkoCompanion
                     {
                         // File names only: an image always comes from the folder of the character.
                         if (key == "name") Name = rest;
-                        else if (rest.Length == 0 || rest != Path.GetFileName(rest)) problems.Add(key + ": 画像のファイル名だけを書きます。");
+                        else if (!IsFileName(rest)) problems.Add(key + ": 画像のファイル名だけを書きます。");
                         else if (key == "closedEyesImage") ClosedEyesImage = rest;
                         else OpenMouthImage = rest;
                         key = null;
@@ -254,6 +263,66 @@ namespace SumikkoCompanion
                 }
             }
             Finish(key, numbers, broken);
+            CheckDrawable();
+        }
+
+        // A plain name of a file in the character's folder: no folder part, not "." or "..",
+        // and nothing Windows does not allow in a name (Path.GetFileName would throw on those).
+        private static bool IsFileName(string name)
+        {
+            return name.Length > 0 && name != "." && name != ".." && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+        }
+
+        // Values that read as numbers but cannot be drawn (a division by zero, a negative size,
+        // a direction of no length) are reported, and the built-in values kept. Values that only
+        // work together are put back together.
+        private void CheckDrawable()
+        {
+            if (!(Number("keyForearm") > 0))
+                Reject("keyForearm: 袖が曲がる線から袖口までの長さは、0 より大きくします。", "keyForearm");
+            Point axis = Point("keyCuffAxis");
+            double length = Math.Sqrt(axis.X * axis.X + axis.Y * axis.Y);
+            if (Math.Abs(length - 1) > .02 || Math.Abs(axis.Y) < 1e-6)
+                Reject("keyCuffAxis: 袖口と平行な向きを、長さ 1 で書きます（y は 0 にできません。今の長さは " +
+                    length.ToString("0.###", CultureInfo.InvariantCulture) + "）。", "keyCuffAxis");
+            double shoulder = Number("mouseShoulderY"), wrist = Number("mouseWristY");
+            if (!(shoulder >= 0 && shoulder < wrist && wrist <= CharacterView.ArtHeight))
+                Reject("mouseShoulderY / mouseWristY: 肩の線は手首の線より上（小さい値）にし、どちらも 0〜" + CharacterView.ArtHeight + " の間に書きます。",
+                    "mouseShoulderY", "mouseWristY");
+            foreach (string eye in new[] { "nearLid", "farLid" })
+                if ((byKey[eye + "Curve"].Value.Length == 0) != (byKey[eye + "Lower"].Value.Length == 0))
+                    Reject(eye + "Curve / " + eye + "Lower: まぶたを曲線で描くときは、両方を書きます（片方だけでは曲線になりません）。",
+                        eye + "Curve", eye + "Lower");
+            double[] lockBase = byKey["ahogeBase"].Value;
+            if (lockBase.Length >= 4 && lockBase[0] == lockBase[2] && lockBase[1] == lockBase[3])
+                Reject("ahogeBase: 最初の 2 点（根元の線の両端）は、別の点にします。", "ahogeBase", "ahogeTip");
+            Point palm = Point("keyPalm");
+            double[] edge = byKey["keyHandEdge"].Value;
+            for (int i = 0; i + 1 < edge.Length; i += 2)
+                if (edge[i] == palm.X && edge[i + 1] == palm.Y)
+                {
+                    Reject("keyHandEdge: 手と袖口の境目の点が、手を回す中心（keyPalm）と同じ位置です。境目は中心から離して書きます。",
+                        "keyHandEdge", "keyPalm");
+                    break;
+                }
+            Radii("mouthRegion", 2, "口を切り出すだ円");
+            Radii("pursedMouth", 0, "すぼめた口");
+            Radii("mouthCover", 0, "元の口を覆う肌");
+            Radii("headArea", 2, "なでなでの判定に使う頭のだ円");
+        }
+
+        // The two radii of an ellipse, starting at index first, must be more than zero.
+        private void Radii(string key, int first, string what)
+        {
+            double[] value = byKey[key].Value;
+            if (!(value[first] > 0 && value[first + 1] > 0))
+                Reject(key + ": " + what + "の半径は、0 より大きくします。", key);
+        }
+
+        private void Reject(string problem, params string[] keys)
+        {
+            problems.Add(problem);
+            foreach (string key in keys) byKey[key].Value = byKey[key].Default;
         }
 
         private void Finish(string key, List<double> numbers, bool broken)
@@ -274,9 +343,11 @@ namespace SumikkoCompanion
                 return;
             }
             int count = numbers.Count;
-            if (entry.Count > 0 && count != entry.Count)
+            if (entry.Count > 0 && count != entry.Count && !(count == 0 && entry.MayBeEmpty))
             {
-                problems.Add(key + ": 数値を " + entry.Count + " 個指定します（" + count + " 個ありました）。");
+                problems.Add(key + (entry.MayBeEmpty
+                    ? ": 数値を " + entry.Count + " 個（x と y の組を " + entry.Count / 2 + " 個）書くか、空にします（" + count + " 個ありました）。"
+                    : ": 数値を " + entry.Count + " 個指定します（" + count + " 個ありました）。"));
                 return;
             }
             if (entry.Count == PointList)
