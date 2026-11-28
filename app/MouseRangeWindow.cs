@@ -172,7 +172,7 @@ namespace SumikkoCompanion
             Deactivated+=delegate { calibration.Stop(); UpdateStatus(); };
             Loaded+=delegate
             {
-                FitToScreen(); clock.Start(); CompositionTarget.Rendering+=OnRendering;
+                WindowFit.ToScreen(this); clock.Start(); CompositionTarget.Rendering+=OnRendering;
                 Dispatcher.BeginInvoke(new Action(FitContent),System.Windows.Threading.DispatcherPriority.Loaded);
             };
             Closed+=delegate
@@ -284,17 +284,6 @@ namespace SumikkoCompanion
             bool ok=GetCursorPos(out native);
             point=new Point(native.X/dpi.DpiScaleX,native.Y/dpi.DpiScaleY);
             return ok;
-        }
-
-        private void FitToScreen()
-        {
-            var dpi=VisualTreeHelper.GetDpi(this);
-            var area=System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea;
-            double w=area.Width/dpi.DpiScaleX-24,h=area.Height/dpi.DpiScaleY-24;
-            MinWidth=Math.Min(MinWidth,w); MinHeight=Math.Min(MinHeight,h);
-            Width=Math.Min(Width,w); Height=Math.Min(Height,h);
-            Left=Math.Max(area.Left/dpi.DpiScaleX+12,Math.Min(Left,area.Right/dpi.DpiScaleX-Width-12));
-            Top=Math.Max(area.Top/dpi.DpiScaleY+12,Math.Min(Top,area.Bottom/dpi.DpiScaleY-Height-12));
         }
 
         private static SolidColorBrush Brush(byte r,byte g,byte b)

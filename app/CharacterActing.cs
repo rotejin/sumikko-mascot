@@ -89,6 +89,7 @@ namespace SumikkoCompanion
         internal double BodyDrop { get { return Math.Max(0, thump.Value); } }
         internal double EyesHeld { get { return actEyes; } }
         internal double MouthShown { get { return mouthShown; } }
+        internal double YawnTear { get { return yawnTear; } }
 
         // True while acting moves fast enough to need the full frame rate.
         private bool ActingFast
@@ -231,6 +232,8 @@ namespace SumikkoCompanion
                 acting = false;
                 actEyes = Math.Max(0, actEyes - dt / .11);
                 actMouth = Math.Max(0, actMouth - dt / .09);
+                // A yawn cut short leaves no tear behind: it fades as it does after a yawn.
+                yawnTear = Math.Max(0, yawnTear - dt / .9);
                 thump.Step(0, dt, 24, .4);
                 if (thump.Value < 0 && Math.Abs(thump.Velocity) < 1) thump.Constrain(0, 0);
                 mouthShown = Math.Max(mouth, actMouth);

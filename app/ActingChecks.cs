@@ -261,6 +261,21 @@ internal static class ActingChecks
         assert(moved == 0 && reduced.View.AhogeBend.Length == 0 && reduced.View.AhogeTipBend == 0,
             "the ahoge holds still when its sway is set to nothing, and with reduced motion");
 
+        // ---- A yawn cut short ----
+        // Reduced motion, or the mouse-range window (it switches the scenes off), may come on
+        // in the middle of a yawn; the tear fades all the same instead of staying on the face.
+        foreach (bool scenesOff in new[] { false, true })
+        {
+            Stage y = NewStage(assets, 20);
+            double tear = 0;
+            for (int i = 0; i < 14 * 60 && tear < .9; i++) { y.Tick(false, false, false); tear = y.View.YawnTear; }
+            if (scenesOff) y.View.Scenes = false; else y.Reduced = true;
+            y.Wait(1.5);
+            assert(tear >= .9 && y.View.YawnTear == 0, scenesOff
+                ? "the tear of a yawn fades when the scenes are switched off in the middle of it"
+                : "the tear of a yawn fades when reduced motion comes on in the middle of it");
+        }
+
         // ---- Frantic typing ----
         Stage f = NewStage(assets, 120);
         f.Type(25, .25);

@@ -3,6 +3,18 @@
 このプロジェクトの主な変更を記録します。
 All notable changes to this project are recorded here.
 
+## [Unreleased]
+
+### 修正
+
+- 「動きの調整」の画面を、画面に収まる大きさで開くようにしました。1920×1080・150% 表示などでは、画面の上下（下の「閉じる」のボタンなど）がはみ出していました。
+- あくびの途中で「動きを抑える」を ON にしたり、マウスの移動範囲の画面を開いたりすると、あくびの涙が消えずに残るのを直しました。
+
+### English
+
+- The motion tuning window now shrinks to fit the screen. At large display scales (for example 1920 × 1080 at 150%) its top and bottom, including the Close button, were off screen.
+- The tear of a yawn no longer stays on the face when reduced motion is switched on, or the mouse range window is opened, in the middle of the yawn.
+
 ## [0.1.1] - 2026-11-18
 
 文書だけの更新です。アプリの動作は v0.1.0 と同じです。 / Documentation-only update; the app itself is unchanged.
@@ -56,5 +68,6 @@ All notable changes to this project are recorded here.
 - English versions of the README and the guides; asset license, security policy, support and contributing guides, issue and pull request templates.
 - 298 regression checks (`verify.ps1`) and CI on GitHub Actions.
 
+[Unreleased]: https://github.com/rotejin/sumikko-mascot/compare/v0.1.1...HEAD
 [0.1.1]: https://github.com/rotejin/sumikko-mascot/releases/tag/v0.1.1
 [0.1.0]: https://github.com/rotejin/sumikko-mascot/releases/tag/v0.1.0

@@ -11,7 +11,7 @@ New-Item -ItemType Directory -Path $bin -Force | Out-Null
 & (Join-Path $root 'build.ps1') -OutputDirectory (Join-Path $bin 'verify')
 
 # The checks include every application source, so the settings flow of the main window is tested too.
-$testSources = @('CharacterView.cs','CharacterProfile.cs','CharacterActing.cs','MotionTuning.cs','TuningWindow.cs','MouseMotionRange.cs','MouseRangeCalibration.cs','CalibrationChecks.cs','NativeSignals.cs','AudioDeviceWindow.cs','AudioDeviceChecks.cs','MouseRangeWindow.cs','SettingsStore.cs','AppHost.cs','TuningChecks.cs','ActingChecks.cs','CharacterChecks.cs','RegressionTests.cs') | ForEach-Object { Join-Path $root ('app\' + $_) }
+$testSources = @('CharacterView.cs','CharacterProfile.cs','CharacterActing.cs','MotionTuning.cs','TuningWindow.cs','MouseMotionRange.cs','MouseRangeCalibration.cs','CalibrationChecks.cs','NativeSignals.cs','AudioDeviceWindow.cs','AudioDeviceChecks.cs','WindowFit.cs','MouseRangeWindow.cs','SettingsStore.cs','AppHost.cs','TuningChecks.cs','ActingChecks.cs','CharacterChecks.cs','RegressionTests.cs') | ForEach-Object { Join-Path $root ('app\' + $_) }
 $testExe = Join-Path $bin 'RegressionTests.exe'
 & (Join-Path $framework 'csc.exe') /nologo /target:exe /platform:x64 /main:RegressionTests ('/out:'+$testExe) $references $testSources
 if($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }

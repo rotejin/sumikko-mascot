@@ -5,7 +5,7 @@
 | Path | Contents |
 | --- | --- |
 | `build.ps1` | Builds `bin/SumikkoCompanion.exe` (quit the running app first) |
-| `verify.ps1` | Compiles the app, runs 298 regression checks and renders preview frames. Works while the app is running |
+| `verify.ps1` | Compiles the app, runs 304 regression checks and renders preview frames. Works while the app is running |
 | `app/` | Source of the app and of the checks |
 | `assets/` | The sample character's five transparent PNG files and the values fitted to that picture, `character.txt` ([assets/README.md](../../assets/README.md), Japanese) |
 | `characters/` | Added characters, one folder each (five PNG files and `character.txt`) |
@@ -28,6 +28,7 @@ The `app/` folder:
 | `SettingsStore.cs` | Reading and writing `bin/settings.txt` |
 | `MouseMotionRange.cs` / `MouseRangeCalibration.cs` / `MouseRangeWindow.cs` | The mouse range and its window |
 | `AudioDeviceWindow.cs` | The audio device window |
+| `WindowFit.cs` | Keeps the settings windows inside the screen's working area |
 | `RegressionTests.cs` / `CalibrationChecks.cs` / `AudioDeviceChecks.cs` / `TuningChecks.cs` / `ActingChecks.cs` / `CharacterChecks.cs` | Regression checks |
 | `RenderPreview.cs` | Renders the preview frames |
 
