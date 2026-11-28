@@ -147,7 +147,7 @@ namespace SumikkoCompanion
             RefreshDevices(inputId,inputName,outputId,outputName);
             UpdateSliderLabels();
             StopTest();
-            Loaded+=delegate { FitToScreen(); };
+            Loaded+=delegate { WindowFit.ToScreen(this); };
             Closed+=delegate { StopTest(); };
         }
 
@@ -294,17 +294,6 @@ namespace SumikkoCompanion
             gainValue.Text="×"+LipSyncGain.ToString("0.0#");
             floorValue.Text=(LipSyncFloor*100).ToString("0.0")+"%";
             ShowMeter(shownLevel,shownMouth);
-        }
-
-        private void FitToScreen()
-        {
-            var dpi=VisualTreeHelper.GetDpi(this);
-            var area=System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea;
-            double w=area.Width/dpi.DpiScaleX-24,h=area.Height/dpi.DpiScaleY-24;
-            MinWidth=Math.Min(MinWidth,w); MinHeight=Math.Min(MinHeight,h);
-            Width=Math.Min(Width,w); Height=Math.Min(Height,h);
-            Left=Math.Max(area.Left/dpi.DpiScaleX+12,Math.Min(Left,area.Right/dpi.DpiScaleX-Width-12));
-            Top=Math.Max(area.Top/dpi.DpiScaleY+12,Math.Min(Top,area.Bottom/dpi.DpiScaleY-Height-12));
         }
 
         private static Grid DeviceRow(ComboBox combo,Button test)

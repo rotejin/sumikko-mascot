@@ -173,7 +173,31 @@ internal static class TuningChecks
         assert(!tuning.AnyChanged && panel.StatusText.Contains("初期値"), "everything can be put back at once");
         panel.ShowDemo(true);
         assert(demoOn, "the panel can run the demo while values are tried");
+        // However tall it is asked to be, the panel fits the working area when it opens.
+        panel.Height = 100000;
+        panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, panel));
+        assert(panel.Height <= SystemParameters.WorkArea.Height - 2 * WindowFit.Margin && panel.MinHeight <= panel.Height,
+            "the tuning panel fits itself into the working area when it opens");
         panel.Close();
+        FitChecks(assert);
+    }
+
+    // 1920 x 1080 at 150% leaves 1280 x 672 DIP above a 48 DIP taskbar; the panel asks for 600 x 760.
+    private static void FitChecks(Action<bool, string> assert)
+    {
+        var panel = new WindowFit.Placement { Left = 340, Top = -44, Width = 600, Height = 760, MinWidth = 480, MinHeight = 420 };
+        WindowFit.Placement fitted = WindowFit.Fit(new Rect(0, 0, 1280, 672), panel);
+        assert(fitted.Height == 672 - 2 * WindowFit.Margin && fitted.Top == WindowFit.Margin && fitted.Width == 600 && fitted.Left == 340 &&
+            fitted.MinWidth == 480 && fitted.MinHeight == 420,
+            "a window taller than the working area is made shorter and moved down onto it, keeping its width");
+        panel.Left = 660; panel.Top = 136;
+        fitted = WindowFit.Fit(new Rect(0, 0, 1920, 1032), panel);
+        assert(fitted.Left == 660 && fitted.Top == 136 && fitted.Width == 600 && fitted.Height == 760 && fitted.MinHeight == 420,
+            "a window that fits is left as it is");
+        panel.Left = 100; panel.Top = 900;
+        fitted = WindowFit.Fit(new Rect(1920, -200, 1280, 400), panel);
+        assert(fitted.Height == 376 && fitted.MinHeight == 376 && fitted.Left == 1932 && fitted.Top == -188,
+            "on a small second monitor the window is moved onto it and may become smaller than its minimum");
     }
 
     private static void WindowChecks(Action<bool, string> assert, string folder)

@@ -93,6 +93,8 @@ namespace SumikkoCompanion
 
             saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             saveTimer.Tick += delegate { SaveNow(); };
+            // 760 DIP does not fit above the taskbar at large display scales; the tabs scroll.
+            Loaded += delegate { WindowFit.ToScreen(this); };
             Closed += delegate { SaveNow(); };
             Refresh();
         }

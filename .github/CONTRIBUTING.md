@@ -17,7 +17,7 @@
 
 - `powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1` が全項目合格する（検査を消して通すことはしない）。
 - コンパイラは .NET Framework 付属の C# 5 まで（`?.`、文字列補間、`out var`、式形式メンバー、`nameof` は使えない）。外部のパッケージは使わない。
-- ソースファイルを足したら、`build.ps1`、`verify.ps1`、`tools/motion-harness/build-harness.ps1` の一覧に加える。
+- ソースファイルを足したら、使う所に合わせて `build.ps1`、`verify.ps1`、`tools/motion-harness/build-harness.ps1` の一覧に加える（どの一覧に入れるかは [AGENTS.md](../AGENTS.md) にあります）。
 - 動きや見た目を変えたら、`tools/motion-harness/` でコマを書き出して確かめる。
 - 文書を変えたら、日本語版と英語版（`docs/en/`、`README.en.md` など）の両方をそろえる。英語が難しければ、日本語だけで送ってもかまいません。
 
@@ -52,7 +52,7 @@ Before sending:
 
 - `powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1` passes every check (never delete a check to make it pass).
 - The compiler is the C# 5 compiler that comes with .NET Framework (no `?.`, string interpolation, `out var`, expression-bodied members or `nameof`). No external packages.
-- New source files are added to the lists in `build.ps1`, `verify.ps1` and `tools/motion-harness/build-harness.ps1`.
+- New source files are added to the lists in `build.ps1`, `verify.ps1` and `tools/motion-harness/build-harness.ps1` that use them (which lists is in [AGENTS.md](../AGENTS.md)).
 - Changes to motion or appearance are checked by rendering frames with `tools/motion-harness/`.
 - Documentation changes keep the Japanese and English versions (`docs/en/`, `README.en.md` and so on) in step. If you cannot write Japanese, English only is fine.
 

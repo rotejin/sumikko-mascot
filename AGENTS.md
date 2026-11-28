@@ -25,7 +25,7 @@
 - **起動の確認**: `bin/SumikkoCompanion.exe --smoke-test --demo` は 3 秒で終了する。すでに起動中だと二重起動防止で即終了するので、経過時間が 3 秒以上かを見る。
 - **コンパイラは C# 5 まで**（.NET Framework 付属の csc）。`?.`、文字列補間、`out var`、式形式メンバー、`nameof` は使えない。外部パッケージは使わない。
 - **Python** は Pillow が要る（`tools/` のスクリプト用）。仮想環境を作って実行する。
-- ソースファイルを足したら、`build.ps1`、`verify.ps1`（2 か所）、`tools/motion-harness/build-harness.ps1` の一覧に加える（検査だけのファイルは `verify.ps1` の検査の一覧だけ）。
+- ソースファイルを足したら、使う所に合わせて一覧に加える。描画の部品（`CharacterView` から使う物）は `build.ps1`、`verify.ps1`（検査とプレビューの 2 か所）、`tools/motion-harness/build-harness.ps1`。画面やアプリ本体だけのファイル（`AppHost.cs`、`TuningWindow.cs`、`WindowFit.cs` など）は `build.ps1` と `verify.ps1` の検査の一覧だけ。検査だけのファイルは `verify.ps1` の検査の一覧だけ。
 - 検査項目の数を変えたら、`docs/development.md` の「回帰検査 ○ 項目」も合わせる。
 - 検査でメイン画面（`CompanionWindow`）を作るときは、必ず設定ファイルのパスを渡す 3 引数のコンストラクタに一時フォルダのファイルを渡す。2 引数版は実際の `bin/settings.txt` と `bin/tuning.txt` を読み書きする。
 - コミットは利用者に頼まれてから行う。

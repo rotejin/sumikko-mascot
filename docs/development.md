@@ -5,7 +5,7 @@
 | 場所 | 内容 |
 | --- | --- |
 | `build.ps1` | `bin/SumikkoCompanion.exe` をビルド（実行中のアプリは終了してから） |
-| `verify.ps1` | 本体のコンパイル、回帰検査 298 項目、プレビュー静止画の書き出し。アプリの起動中でも実行できる |
+| `verify.ps1` | 本体のコンパイル、回帰検査 304 項目、プレビュー静止画の書き出し。アプリの起動中でも実行できる |
 | `app/` | アプリ本体と検査のソース |
 | `assets/` | 見本のキャラクターの透過 PNG 5 枚と、その絵に合わせた数値 `character.txt`（[assets/README.md](../assets/README.md)） |
 | `characters/` | 追加したキャラクター。1 人につき 1 フォルダ（PNG 5 枚と `character.txt`） |
@@ -28,6 +28,7 @@
 | `SettingsStore.cs` | `bin/settings.txt` の読み書き |
 | `MouseMotionRange.cs` / `MouseRangeCalibration.cs` / `MouseRangeWindow.cs` | マウスの移動範囲と調整画面 |
 | `AudioDeviceWindow.cs` | オーディオデバイス設定画面 |
+| `WindowFit.cs` | 設定の画面を、画面の作業領域に収める |
 | `RegressionTests.cs` / `CalibrationChecks.cs` / `AudioDeviceChecks.cs` / `TuningChecks.cs` / `ActingChecks.cs` / `CharacterChecks.cs` | 回帰検査 |
 | `RenderPreview.cs` | プレビュー静止画の書き出し |
 

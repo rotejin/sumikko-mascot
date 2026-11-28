@@ -19,6 +19,7 @@ $sources = @(
     (Join-Path $projectRoot 'app\MouseRangeWindow.cs'),
     (Join-Path $projectRoot 'app\MouseRangeCalibration.cs'),
     (Join-Path $projectRoot 'app\AudioDeviceWindow.cs'),
+    (Join-Path $projectRoot 'app\WindowFit.cs'),
     (Join-Path $projectRoot 'app\SettingsStore.cs'),
     (Join-Path $projectRoot 'app\AppHost.cs')
 )
