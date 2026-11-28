@@ -16,19 +16,39 @@ namespace SumikkoCompanion
 {
     internal static class Program
     {
+        // With --smoke-test (CI) nothing may wait for a dialog: a failure is the exit code.
+        private static bool smoke, failed;
+
         [STAThread]
-        private static void Main(string[] args)
+        private static int Main(string[] args)
         {
             bool created;
             using (var singleton = new Mutex(true, "Local\\SumikkoCompanion.DesktopHost", out created))
             {
-                if (!created) return;
+                if (!created) return 0;
                 bool demo = Array.Exists(args, a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
-                bool smoke = Array.Exists(args, a => string.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase));
+                smoke = Array.Exists(args, a => string.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase));
                 var app = new Application();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                // A failure while running is said once, instead of the app silently vanishing.
+                app.DispatcherUnhandledException += delegate(object sender, DispatcherUnhandledExceptionEventArgs e)
+                {
+                    e.Handled = true;
+                    if (failed) return;
+                    failed = true;
+                    Report("動作中に問題が起きたため、終了します。", e.Exception, "もう一度起動してください。");
+                    app.Shutdown(1);
+                };
                 bool inspect = Array.Exists(args, a => string.Equals(a, "--inspect", StringComparison.OrdinalIgnoreCase));
-                var window = new CompanionWindow(demo, inspect);
+                CompanionWindow window;
+                try { window = new CompanionWindow(demo, inspect); }
+                catch (Exception e)
+                {
+                    // Usually the sample character's artwork in assets/ is missing or cannot be read.
+                    Report("起動できませんでした。", e, "assets フォルダの画像（base.png、keyboard-arm.png、mouse-arm.png、head.png、" +
+                        "face-expression.png）と character.txt を確かめてください。");
+                    return 1;
+                }
                 app.MainWindow = window;
                 if (smoke)
                 {
@@ -36,8 +56,21 @@ namespace SumikkoCompanion
                     timer.Tick += delegate { timer.Stop(); window.Close(); };
                     timer.Start();
                 }
-                app.Run(window);
+                try { return app.Run(window); }
+                catch (Exception e)
+                {
+                    // Thrown by Run itself (e.g. while first showing the window), outside the dispatcher.
+                    if (!failed) Report("動作中に問題が起きたため、終了します。", e, "もう一度起動してください。");
+                    return 1;
+                }
             }
+        }
+
+        private static void Report(string what, Exception e, string hint)
+        {
+            if (smoke) return;
+            MessageBox.Show("隅っこキャラ: " + what + "\n\n" + e.Message + "\n\n" + hint + "\n\n（" + e.GetType().Name + "）",
+                "隅っこキャラ", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -108,6 +141,10 @@ namespace SumikkoCompanion
         private System.Drawing.Rectangle pointerScreen;
         private bool pointerScreenKnown;
         private bool promptingSave;
+        // Why the character chosen last time is not the one shown (null when it is).
+        internal string StartupNotice { get; private set; }
+        // Why the last SwitchCharacter could not show the character (null after a switch).
+        internal string SwitchProblem { get; private set; }
 
         internal CompanionWindow(bool startDemo, bool inspect)
             : this(startDemo, inspect, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"))
@@ -133,10 +170,13 @@ namespace SumikkoCompanion
             List<CharacterEntry> all = CharacterCatalog.Find(projectRoot);
             CharacterEntry chosen = all[0];
             foreach (CharacterEntry entry in all) if (entry.Id == wantedCharacter) chosen = entry;
+            if (wantedCharacter.Length > 0 && chosen == all[0])
+                StartupNotice = "前回のキャラクター（" + wantedCharacter + "）のフォルダが見つからないか、画像がそろっていないため、見本を表示しています。";
             try { character = new CharacterView(chosen.Directory); }
-            catch (Exception)
+            catch (Exception e)
             {
                 if (chosen == all[0]) throw;
+                StartupNotice = "前回のキャラクター（" + chosen.Id + "）を表示できなかったため、見本を表示しています。" + e.Message;
                 chosen = all[0];
                 character = new CharacterView(chosen.Directory);
             }
@@ -162,7 +202,11 @@ namespace SumikkoCompanion
             Content = surface;
             surface.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
             {
-                if (e.ButtonState == MouseButtonState.Pressed) { DragMove(); SaveSettings(); }
+                if (e.ButtonState != MouseButtonState.Pressed) return;
+                // DragMove throws when the button is already up again (seen with pens and touch).
+                try { DragMove(); }
+                catch (InvalidOperationException) { return; }
+                SaveSettings();
             };
             surface.MouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
@@ -191,6 +235,8 @@ namespace SumikkoCompanion
             clock.Start();
             SetFullRate(true);
             character.Greet();
+            if (StartupNotice != null)
+                ShowBalloon("前回のキャラクターを表示できませんでした", StartupNotice);
             if (character.Profile.Problems.Count > 0)
                 ShowBalloon("キャラクターの設定に読めないところがあります", character.Profile.Problems[0]);
             if (settingsStore.LoadResult == SettingsLoadResult.Failed)
@@ -405,6 +451,9 @@ namespace SumikkoCompanion
                 signals.ResetInputState();
                 Show();
                 SetFullRate(true);
+                // A character chosen while hidden has not run yet: one frame brings it to the
+                // clock first, or its hello would be timed long before the present.
+                Frame(false);
                 character.Greet();
             }
             ApplyAudio(false);
@@ -596,8 +645,7 @@ namespace SumikkoCompanion
         {
             if (!SwitchCharacter(id))
             {
-                Message("キャラクターを切り替えられませんでした。\n\n画像 5 枚（base.png、keyboard-arm.png、mouse-arm.png、head.png、" +
-                    "face-expression.png）がそのフォルダにそろっているか確かめてください。", MessageBoxButton.OK);
+                Message("キャラクターを切り替えられませんでした。\n\n" + SwitchProblem, MessageBoxButton.OK);
                 return;
             }
             if (character.Profile.Problems.Count > 0)
@@ -609,8 +657,13 @@ namespace SumikkoCompanion
         // settings window that works on the current one is open.
         internal bool SwitchCharacter(string id)
         {
+            SwitchProblem = null;
             if (id == characterId) return true;
-            if (rangeWindow != null || audioWindow != null || tuningWindow != null) return false;
+            if (rangeWindow != null || audioWindow != null || tuningWindow != null)
+            {
+                SwitchProblem = "開いている設定の画面を閉じてから切り替えてください。";
+                return false;
+            }
             // The range of the one being left is kept for when it comes back.
             if (characterId.Length == 0) firstCharacterRange = mouseRange;
             else otherRanges[characterId] = mouseRange;
@@ -623,10 +676,19 @@ namespace SumikkoCompanion
         {
             CharacterEntry chosen = null;
             foreach (CharacterEntry entry in CharacterCatalog.Find(projectRoot)) if (entry.Id == id) chosen = entry;
-            if (chosen == null) return false;
+            if (chosen == null)
+            {
+                SwitchProblem = "画像（base.png、keyboard-arm.png、mouse-arm.png、head.png と、face-expression.png または " +
+                    "eyes-closed.png・mouth-open.png の 2 枚）がそのフォルダにそろっているか確かめてください。";
+                return false;
+            }
             CharacterView next;
             try { next = new CharacterView(chosen.Directory); }
-            catch (Exception) { return false; }
+            catch (Exception e)
+            {
+                SwitchProblem = "画像か " + CharacterProfile.FileName + " を読み込めませんでした。\n\n" + e.Message;
+                return false;
+            }
             characterId = chosen.Id;
             assetsDirectory = chosen.Directory;
             character = next;
@@ -658,7 +720,9 @@ namespace SumikkoCompanion
             {
                 string folder = Path.Combine(projectRoot, CharacterCatalog.FolderName);
                 Directory.CreateDirectory(folder);
-                Process.Start("explorer.exe", "\"" + folder + "\"");
+                // The full path, so no other explorer.exe (e.g. one in the current folder) is started.
+                string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                Process.Start(explorer, "\"" + folder + "\"");
             }
             catch (Exception e)
             {
@@ -766,7 +830,7 @@ namespace SumikkoCompanion
                 character.TuningChanged();
                 if (tuningUnread)
                 {
-                    Message("保存してある動きの調整（tuning.txt）を読み込めませんでした。\n\n" + error +
+                    Message("保存してある動きの調整（" + Path.GetFileName(tuningFile) + "）を読み込めませんでした。\n\n" + error +
                         "\n\nほかのアプリが使っていないか確かめてから、もう一度お試しください。", MessageBoxButton.OK);
                     return;
                 }

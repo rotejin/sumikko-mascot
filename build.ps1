@@ -34,11 +34,12 @@ if ($IfOutdated -and (Test-Path -LiteralPath $outputFile)) {
     $newest = ($inputs | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks } | Measure-Object -Maximum).Maximum
     if ($newest -le $built) { Write-Output $outputFile; return }
     # A running copy keeps the program file locked, so leave it and say how to update.
+    # Exit code 2 lets Start.cmd keep its window open so the warning can be read.
     $running = @(Get-Process -Name SumikkoCompanion -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $outputFile })
     if ($running.Count -gt 0) {
         Write-Warning 'The source has changed, but the app is running. Quit it from its menu and start it again to use the new version.'
         Write-Output $outputFile
-        return
+        exit 2
     }
 }
 $references = @(

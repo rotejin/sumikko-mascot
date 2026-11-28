@@ -113,8 +113,9 @@ internal static class CharacterChecks
                 "the menu lists the characters and marks the one on screen");
 
             CharacterView before = window.Character;
-            assert(!window.SwitchCharacter("nobody") && !window.SwitchCharacter("incomplete") && window.Character == before && window.CharacterId == "",
-                "choosing a character that is not there changes nothing");
+            assert(!window.SwitchCharacter("nobody") && !window.SwitchCharacter("incomplete") && window.Character == before && window.CharacterId == "" &&
+                window.SwitchProblem != null && window.SwitchProblem.Contains("eyes-closed.png"),
+                "choosing a character that is not there changes nothing, and says which images it needs");
             assert(window.SwitchCharacter("tester") && window.CharacterId == "tester" && window.Character != before &&
                 window.Character.Profile.Point("symbolAnchor") == new Point(900, 200) && window.Tuning.HairAhoge.Value == 0,
                 "choosing another character shows it, with its own measurements");
@@ -142,10 +143,26 @@ internal static class CharacterChecks
 
             window = new CompanionWindow(false, false, settings, project);
             assert(window.CharacterId == "tester" && Same(window.CurrentSettings().CharacterRanges["tester"], own) &&
-                Same(window.CurrentSettings().MouseRange, firstRange), "the companion starts with the character chosen last");
+                Same(window.CurrentSettings().MouseRange, firstRange) && window.StartupNotice == null,
+                "the companion starts with the character chosen last");
             Directory.Delete(second, true);
             window = new CompanionWindow(false, false, settings, project);
-            assert(window.CharacterId == "", "a chosen character whose folder is gone gives way to the first one");
+            assert(window.CharacterId == "" && window.StartupNotice != null && window.StartupNotice.Contains("tester"),
+                "a chosen character whose folder is gone gives way to the first one, and the companion says so");
+
+            // A complete folder whose artwork cannot be read: not shown, and the reason is given.
+            string broken = Path.Combine(project, "characters", "zz-broken");
+            Directory.CreateDirectory(broken);
+            foreach (string image in CharacterProfile.ImageFiles) File.Copy(Path.Combine(assets, image), Path.Combine(broken, image));
+            File.WriteAllBytes(Path.Combine(broken, "head.png"), new byte[0]);
+            before = window.Character;
+            assert(!window.SwitchCharacter("zz-broken") && window.Character == before && window.CharacterId == "" &&
+                window.SwitchProblem != null && window.SwitchProblem.Contains(CharacterProfile.FileName),
+                "a character whose artwork cannot be read is not switched to, and the reason is given");
+            File.AppendAllText(settings, "character=zz-broken\n");
+            window = new CompanionWindow(false, false, settings, project);
+            assert(window.CharacterId == "" && window.StartupNotice != null && window.StartupNotice.Contains("zz-broken"),
+                "a chosen character that cannot be shown at start-up gives way to the first one, and the companion says so");
         }
         finally
         {
