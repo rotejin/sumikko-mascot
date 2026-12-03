@@ -148,7 +148,7 @@ internal static class TuningChecks
         string failure = null;
         bool demoOn = false;
         var panel = new TuningWindow(tuning, delegate { changes++; }, delegate { saves++; return failure; }, false,
-            delegate(bool on) { demoOn = on; });
+            delegate(bool on) { demoOn = on; }, false);
         panel.SetValue("key.height", 61.3);
         assert(tuning.KeyHeight.Value == 61.5 && changes == 1 && panel.Unsaved, "the panel rounds a value to the slider's step and applies it at once");
         panel.SetValue("key.height", 61.4);
@@ -178,7 +178,16 @@ internal static class TuningChecks
         panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, panel));
         assert(panel.Height <= SystemParameters.WorkArea.Height - 2 * WindowFit.Margin && panel.MinHeight <= panel.Height,
             "the tuning panel fits itself into the working area when it opens");
+        // Closed before the save is due, while saving fails: the status line goes with the
+        // panel, so the reason is asked about at once, and a retry that works saves the change.
+        int savesBefore = saves, asks = 0;
+        string asked = null;
+        failure = "locked";
+        panel.AskRetry = delegate(string error) { asks++; asked = error; failure = null; return true; };
+        panel.SetValue("key.height", 70);
         panel.Close();
+        assert(asks == 1 && asked == "locked" && !panel.Unsaved && saves == savesBefore + 2,
+            "closing the panel right after a change that cannot be saved says why at once, and a retry saves it");
         FitChecks(assert);
     }
 
@@ -218,5 +227,28 @@ internal static class TuningChecks
             window = new CompanionWindow(false, false, settings);
         assert(!window.Tuning.AnyChanged && window.SaveTuning() != null && File.ReadAllText(tuningFile) == "key.height=80\nhead.dip=9\n",
             "tuning that could not be read at start-up is never overwritten");
+
+        // Closed right after a change while the file cannot be written, and the retry declined:
+        // the saved file is kept, and the change is saved when the panel opens next.
+        window = new CompanionWindow(false, false, settings);
+        panel = window.NewTuningWindow();
+        string asked = null;
+        panel.AskRetry = delegate(string error) { asked = error; return false; };
+        panel.SetValue("head.dip", 4);
+        using (new FileStream(tuningFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            panel.Close();
+        assert(asked != null && panel.Unsaved && File.ReadAllText(tuningFile) == "key.height=80\nhead.dip=9\n",
+            "a tuning change that cannot be saved as the panel closes is said at once");
+        panel = window.NewTuningWindow();
+        assert(!panel.Unsaved && File.ReadAllText(tuningFile) == "key.height=80\nhead.dip=4\n" &&
+            panel.StatusText.Contains("前に保存できなかった変更"), "a change the panel could not save is saved when it opens again");
+        // Quitting with the panel open closes it without a Closing of its own: the companion asks.
+        int quitAsks = 0;
+        panel.AskRetry = delegate { quitAsks++; return false; };
+        panel.SetValue("head.dip", 6);
+        using (new FileStream(tuningFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            window.Close();
+        assert(quitAsks == 1 && panel.Unsaved, "quitting with a tuning change that cannot be saved says so before the app closes");
+        panel.Close();
     }
 }

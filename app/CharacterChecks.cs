@@ -196,6 +196,22 @@ internal static class CharacterChecks
             assert(window.CharacterId == "tester" && Same(window.CurrentSettings().CharacterRanges["tester"], own) &&
                 Same(window.CurrentSettings().MouseRange, firstRange) && window.StartupNotice == null,
                 "the companion starts with the character chosen last");
+
+            // Read again while a settings window is open, the file's character could not be
+            // shown, and the next save would put the one on screen in its place: the read waits.
+            string chosen = File.ReadAllText(settings);
+            using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.Write | FileShare.Delete))
+                window = new CompanionWindow(false, false, settings, project);
+            TuningWindow panel = window.NewTuningWindow();
+            CompanionWindow.MenuEntry reload = window.MenuEntries().Find(delegate(CompanionWindow.MenuEntry entry) { return entry.Label == "設定を読み込み直す"; });
+            bool read = window.ReloadSettings();
+            window.SaveSettings();
+            assert(reload != null && !reload.Enabled && reload.ToolTip != null && !read && window.ReloadProblem != null &&
+                window.CharacterId == "" && File.ReadAllText(settings) == chosen,
+                "while a settings window is open the settings are not read again, and the character chosen last is kept");
+            panel.Close();
+            assert(window.ReloadSettings() && window.ReloadProblem == null && window.CharacterId == "tester" &&
+                new SettingsStore(settings).Load().Character == "tester", "once it is closed they are, and the character chosen last is shown");
             Directory.Delete(second, true);
             window = new CompanionWindow(false, false, settings, project);
             assert(window.CharacterId == "" && window.StartupNotice != null && window.StartupNotice.Contains("tester"),
@@ -214,6 +230,12 @@ internal static class CharacterChecks
             window = new CompanionWindow(false, false, settings, project);
             assert(window.CharacterId == "" && window.StartupNotice != null && window.StartupNotice.Contains("zz-broken"),
                 "a chosen character that cannot be shown at start-up gives way to the first one, and the companion says so");
+            File.AppendAllText(settings, "character=zz-broken\n");
+            using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.Write | FileShare.Delete))
+                window = new CompanionWindow(false, false, settings, project);
+            assert(window.ReloadSettings() && window.CharacterId == "" && window.ReloadProblem != null &&
+                window.ReloadProblem.Contains("zz-broken") && window.ReloadProblem.Contains(CharacterProfile.FileName),
+                "reading the settings again says so too, with the reason");
         }
         finally
         {

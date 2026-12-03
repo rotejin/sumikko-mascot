@@ -21,6 +21,9 @@ All notable changes to this project are recorded here.
 - オーディオデバイス設定の「試す」を止めた時に、マイクのドライバがすぐに手放さないと、アプリを終了するまでマイクが使用中のまま残ることがあったのを、あとから手放すようにしました（一時的に隠している間も）。
 - マイクが何も知らせずに音を送ってこなくなった時（機器が外れた・ドライバが止まったなど）に、口パクが止まったままになっていたのを、5 秒たったら取り直すようにしました。
 - 回帰検査が、画面のロック中などでマウスの位置を読めずに落ちることがあったのを直しました。
+- 「動きの細かい調整」で値を変えてすぐに画面を閉じた時や、画面を開いたままアプリを終了した時に、保存に失敗しても何も知らせなかったのを、理由を出して、もう一度保存するか尋ねるようにしました。保存しないまま閉じた変更は、次にこの画面を開いた時に保存し直します。
+- 起動時に設定を読み込めなかったあと、設定の画面（動きの細かい調整など）を開いたまま「設定を読み込み直す」を選ぶと、前回のキャラクターに戻らず、表示中のキャラクターで設定を上書きしていたのを直しました。設定の画面を開いている間は、この項目を選べません。読み込み直したキャラクターを表示できなかった時は、起動時と同じように理由を知らせます。
+- なでなでで、ポインターを右へ動かし始めると、左へ動かし始めた時より 1 回多く折り返さないと反応しなかったのを直しました。
 
 ### English
 
@@ -38,6 +41,9 @@ All notable changes to this project are recorded here.
 - Stopping a device test in the audio device window no longer leaves the microphone in use until the app quits when its driver is slow to let go; it is released later, also while the mascot is hidden.
 - When a microphone silently stops delivering sound (unplugged, or its driver stopped), lip sync no longer stays stopped: the microphone is acquired again after 5 seconds.
 - The regression checks no longer fail when the pointer position cannot be read (for example while the screen is locked).
+- A failed save of the fine motion tuning went unnoticed when its window was closed right after a change, or when the app quit with the window open. The reason is now shown, with the choice to try again, and a change closed without being saved is saved again the next time the window opens.
+- After the settings could not be read at start-up, reloading them while a settings window (such as fine motion tuning) was open kept the character on screen and saved it over the one chosen last time. The settings cannot be reloaded while a settings window is open, and a character that cannot be shown after a reload is reported with the reason, as at start-up.
+- Petting that started with the pointer moving to the right needed one more turn back than petting that started to the left.
 
 ## [0.1.1] - 2026-11-18
 

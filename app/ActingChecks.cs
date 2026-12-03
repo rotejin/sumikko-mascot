@@ -52,6 +52,23 @@ internal static class ActingChecks
         }
 
         public void Enter() { Tick(true, true, false); }
+
+        // The pointer arrives on the head at x = 520 and moves 8 artboard pixels a frame to
+        // each x in turn, then rests there for a moment.
+        public void Rub(params double[] ends)
+        {
+            double x = 520;
+            View.PointerOnArt = new Point(x, 230);
+            Tick(false, false, false);
+            foreach (double end in ends)
+                while (x != end)
+                {
+                    x = end > x ? Math.Min(end, x + 8) : Math.Max(end, x - 8);
+                    View.PointerOnArt = new Point(x, 230);
+                    Tick(false, false, false);
+                }
+            Wait(.3);
+        }
     }
 
     private static Stage NewStage(string assets, double sleepAfter)
@@ -206,6 +223,19 @@ internal static class ActingChecks
         p.Forget();
         for (int i = 0; i < 150; i++) { p.View.PointerOnArt = new Point(500 + 150 * Math.Sin(i * .19), 230); p.Tick(false, false, false); }
         assert(!p.View.Petting && p.MostSymbols == 0, "petting can be switched off");
+        // Turning back twice is enough whichever way the rubbing starts.
+        Stage fromLeft = NewStage(assets, 120), fromRight = NewStage(assets, 120);
+        fromLeft.Wait(1);
+        fromRight.Wait(1);
+        fromLeft.Rub(440, 600, 440);
+        fromRight.Rub(600, 440, 600);
+        assert(fromLeft.View.Petting && fromLeft.SawSymbol(Heart) && fromRight.View.Petting && fromRight.SawSymbol(Heart),
+            "rubbing that turns back twice is petting, whether it starts to the left or to the right");
+        // Strokes shorter than a turn: around the point of arrival, then at the end of a stroke.
+        Stage wobble = NewStage(assets, 120);
+        wobble.Wait(1);
+        wobble.Rub(505, 535, 505, 535, 440, 470, 440, 470, 440);
+        assert(!wobble.View.Petting && wobble.MostSymbols == 0, "a pointer wobbling on the head by less than a stroke is not petting");
 
         // ---- Thinking ----
         Stage k = NewStage(assets, 120);

@@ -31,10 +31,18 @@ namespace SumikkoCompanion
         private readonly CheckBox demo;
         private readonly DispatcherTimer saveTimer;
         private bool updating, unsaved;
+        // Why the last save failed (null after one that worked).
+        private string saveError;
+
+        // Asked when a save fails as the window closes, with the reason: true to try again.
+        // The checks answer it themselves.
+        internal Func<string, bool> AskRetry;
 
         // changed: called after any value changes. save: writes the values and returns null,
         // or the reason it could not. setDemo: switches the automatic typing and clicking.
-        public TuningWindow(MotionTuning tuning, Action changed, Func<string> save, bool demoRunning, Action<bool> setDemo)
+        // unsavedBefore: the panel last closed with a change it could not save; saved now.
+        public TuningWindow(MotionTuning tuning, Action changed, Func<string> save, bool demoRunning, Action<bool> setDemo,
+            bool unsavedBefore)
         {
             this.tuning = tuning;
             this.changed = changed;
@@ -93,10 +101,21 @@ namespace SumikkoCompanion
 
             saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             saveTimer.Tick += delegate { SaveNow(); };
+            AskRetry = AskToRetry;
             // 760 DIP does not fit above the taskbar at large display scales; the tabs scroll.
             Loaded += delegate { WindowFit.ToScreen(this); };
+            // The status line goes with the window, so a failure as it closes is asked about.
+            // Closed along with the companion, the window gets no Closing of its own (the
+            // companion calls SaveBeforeClosing then); Closed is the last, silent try.
+            Closing += delegate { SaveBeforeClosing(); };
             Closed += delegate { SaveNow(); };
             Refresh();
+            if (unsavedBefore)
+            {
+                unsaved = true;
+                SaveNow();
+                if (!unsaved) status.Text = "前に保存できなかった変更を保存しました。";
+            }
         }
 
         private UIElement MakeRow(TuningValue value)
@@ -184,8 +203,24 @@ namespace SumikkoCompanion
             if (!unsaved || save == null) return;
             string error = save();
             unsaved = error != null;
+            saveError = error;
             status.Text = error == null ? (tuning.AnyChanged ? "保存しました。" : "すべて初期値です。")
                 : "保存できませんでした（今回の起動中は有効です）: " + error;
+        }
+
+        // Saves a change not saved yet; when that fails, says why and offers to try again.
+        // Declined, the change stays unsaved (Unsaved tells the companion).
+        internal void SaveBeforeClosing()
+        {
+            SaveNow();
+            while (unsaved && save != null && AskRetry != null && AskRetry(saveError)) SaveNow();
+        }
+
+        private bool AskToRetry(string error)
+        {
+            return MessageBox.Show(this, "動きの調整を保存できませんでした。\n\n" + error +
+                "\n\n保存できないままだと、変えた値は、アプリを終了した時やキャラクターを切り替えた時に元に戻ります。" +
+                "\n\nもう一度保存しますか？", "隅っこキャラ", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
         }
 
         internal string StatusText { get { return status.Text; } }
