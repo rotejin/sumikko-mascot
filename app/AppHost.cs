@@ -133,6 +133,8 @@ namespace SumikkoCompanion
         private string tuningFile;
         private TuningWindow tuningWindow;
         private bool tuningUnread;
+        // The tuning panel closed with a change it could not save: the next one saves it.
+        private bool tuningUnsaved;
         private double lastFrame;
         private double lastStatusUpdate;
         private double lastActive;
@@ -145,6 +147,8 @@ namespace SumikkoCompanion
         internal string StartupNotice { get; private set; }
         // Why the last SwitchCharacter could not show the character (null after a switch).
         internal string SwitchProblem { get; private set; }
+        // Why the last ReloadSettings could not read the file, or not show all of it (null when it did).
+        internal string ReloadProblem { get; private set; }
 
         internal CompanionWindow(bool startDemo, bool inspect)
             : this(startDemo, inspect, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"))
@@ -218,6 +222,7 @@ namespace SumikkoCompanion
             idleTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = IdlePollInterval };
             idleTimer.Tick += delegate { IdleTick(); };
             Loaded += OnLoaded;
+            Closing += OnClosing;
             Closed += OnClosed;
         }
 
@@ -502,10 +507,18 @@ namespace SumikkoCompanion
         internal List<MenuEntry> MenuEntries()
         {
             var items = new List<MenuEntry>();
+            // A settings window open works on the character and settings now in use.
+            bool busy = rangeWindow != null || audioWindow != null || tuningWindow != null;
             if (!settingsStore.CanSave)
             {
                 items.Add(Info("設定ファイルを読み込めないため、変更を保存していません", settingsStore.LastError));
-                items.Add(Item("設定を読み込み直す", ReloadSettingsWithReport));
+                MenuEntry reload = Item("設定を読み込み直す", ReloadSettingsWithReport);
+                if (busy)
+                {
+                    reload.Enabled = false;
+                    reload.ToolTip = "開いている設定の画面を閉じてから選んでください。";
+                }
+                items.Add(reload);
                 items.Add(Item("現在の設定で上書き保存", delegate { OverwriteSettings(); }));
                 items.Add(Line());
             }
@@ -546,7 +559,6 @@ namespace SumikkoCompanion
                 through,
                 Item("画面内に戻す", ReturnToScreen)));
             var choices = new List<MenuEntry>();
-            bool busy = rangeWindow != null || audioWindow != null || tuningWindow != null;
             foreach (CharacterEntry entry in CharacterCatalog.Find(projectRoot))
             {
                 string id = entry.Id;
@@ -639,6 +651,8 @@ namespace SumikkoCompanion
             tuningFile = Path.Combine(settingsDirectory, characterId.Length == 0 ? "tuning.txt" : "tuning-" + characterId + ".txt");
             string tuningError;
             tuningUnread = !character.Tuning.Load(tuningFile, out tuningError);
+            // A change the panel could not save went with the character it belonged to.
+            tuningUnsaved = false;
         }
 
         private void ChooseCharacter(string id)
@@ -835,16 +849,25 @@ namespace SumikkoCompanion
                     return;
                 }
             }
-            tuningWindow = NewTuningWindow();
-            tuningWindow.Owner = this;
-            tuningWindow.Topmost = true;
-            tuningWindow.Closed += delegate { tuningWindow = null; };
-            tuningWindow.Show();
+            TuningWindow panel = NewTuningWindow();
+            panel.Owner = this;
+            panel.Topmost = true;
+            panel.Show();
         }
 
+        // The tuning panel, counted as open until it closes. ShowTuning shows it; the checks
+        // use it without showing it.
         internal TuningWindow NewTuningWindow()
         {
-            return new TuningWindow(character.Tuning, character.TuningChanged, SaveTuning, demo, SetDemo);
+            var panel = new TuningWindow(character.Tuning, character.TuningChanged, SaveTuning, demo, SetDemo, tuningUnsaved);
+            panel.Closed += delegate
+            {
+                // After the panel's own last try, so a change still unsaved is known.
+                tuningUnsaved = panel.Unsaved;
+                if (tuningWindow == panel) tuningWindow = null;
+            };
+            tuningWindow = panel;
+            return panel;
         }
 
         // Null when saved, otherwise why not.
@@ -1018,8 +1041,13 @@ namespace SumikkoCompanion
             lipSyncGain = saved.LipSyncGain;
             lipSyncFloor = saved.LipSyncFloor;
             if (!live) return;
-            if (wantedCharacter != characterId && rangeWindow == null && audioWindow == null && tuningWindow == null)
-                ShowCharacter(wantedCharacter);
+            if (wantedCharacter != characterId && rangeWindow == null && audioWindow == null && tuningWindow == null &&
+                !ShowCharacter(wantedCharacter))
+            {
+                // As at start-up, the character on screen stays, and is the one saved from now on.
+                ReloadProblem = "保存されていたキャラクター（" + wantedCharacter + "）を表示できなかったため、今のキャラクターのままにしています。\n\n" +
+                    SwitchProblem;
+            }
             ApplyToCharacter();
             SetSize(size);
             SetClickThrough(clickThrough);
@@ -1103,20 +1131,40 @@ namespace SumikkoCompanion
         }
 
         // Reads settings.txt again after it could not be read (e.g. it was locked at start-up)
-        // and applies what it holds. False while it still cannot be read.
+        // and applies what it holds. False while it still cannot be read, and while a settings
+        // window is open: that window works on the character on screen, so the one read could
+        // not be shown, and the next save would put the one on screen in its place.
         internal bool ReloadSettings()
         {
+            ReloadProblem = null;
+            if (rangeWindow != null || audioWindow != null || tuningWindow != null)
+            {
+                // Not read at all: a read would let saving start again.
+                ReloadProblem = "開いている設定の画面を閉じてから、もう一度「設定を読み込み直す」を選んでください。";
+                return false;
+            }
             CompanionSettings saved = settingsStore.Load();
-            if (settingsStore.LoadResult == SettingsLoadResult.Failed) return false;
+            if (settingsStore.LoadResult == SettingsLoadResult.Failed)
+            {
+                ReloadProblem = "設定ファイルをまだ読み込めません。\n\n" + settingsStore.LastError +
+                    "\n\nほかのアプリが使っていないか確かめてから、もう一度お試しください。";
+                return false;
+            }
             if (saved != null) ApplySettings(saved, true);
             return true;
         }
 
         private void ReloadSettingsWithReport()
         {
-            if (!ReloadSettings())
-                Message("設定ファイルをまだ読み込めません。\n\n" + settingsStore.LastError +
-                    "\n\nほかのアプリが使っていないか確かめてから、もう一度お試しください。", MessageBoxButton.OK);
+            ReloadSettings();
+            if (ReloadProblem != null) Message(ReloadProblem, MessageBoxButton.OK);
+        }
+
+        // An owned window closes along with its owner without a Closing of its own, so the
+        // tuning panel's last change is saved here, while a failure can still be said.
+        private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (tuningWindow != null) tuningWindow.SaveBeforeClosing();
         }
 
         private void OnClosed(object sender, EventArgs e)

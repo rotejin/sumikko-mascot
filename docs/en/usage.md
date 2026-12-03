@@ -91,6 +91,7 @@ The mouth opens and closes with the volume (it does not recognise vowels). Sound
 
 - It has five tabs: **しぐさ** (Gestures), **キーボードの手** (Keyboard hand), **マウスの手** (Mouse hand), **頭** (Head) and **まばたき・口** (Blinks and mouth), with about 50 items: how high the hand rises, how much it squashes on landing, how fast it chases the mouse, the length of the click lines, the ahoge sway, the blink interval, the time before dozing, the size of the symbols, how much the desk shakes on Enter, and more.
 - There is no OK or Cancel. Changes apply to the mascot at once and are saved automatically shortly after. You can keep typing and clicking with the window open to try them.
+- If a save fails, the reason is shown at the bottom of the window. If saving fails as the window closes (also when the app quits with the window open), the reason is shown and you are asked whether to try again. A change closed without being saved is saved again the next time the window opens.
 - Turn on **デモを流す** (Run the demo) to tune while watching automatic typing and clicks.
 - Items changed from their defaults are shown in bold. **戻す** (Reset) resets one item; **すべて初期値に戻す** (Reset all) resets everything.
 - **変えた値をコピー** (Copy changed values) copies a list of the changed values to the clipboard.
@@ -112,7 +113,7 @@ The mouth opens and closes with the volume (it does not recognise vowels). Sound
 - Position, size, motion strength, mouse range, the chosen audio device and the lip-sync sensitivity are saved in `bin/settings.txt`; values changed in fine motion tuning are saved in `bin/tuning.txt`. Both stay on this PC.
 - When a character other than the sample is selected, which character it is and its mouse range are also saved in `bin/settings.txt`, and its fine motion tuning in `bin/tuning-<folder name>.txt` (separately for each character).
 - Settings are written to a temporary file first and then swapped in, so a failed save never loses the previous settings.
-- If saving fails, or the settings cannot be read at start-up, a notice and the top items of the menu tell you (save again / reload the settings / overwrite with the current settings). Settings that could not be read are never overwritten without asking.
+- If saving fails, or the settings cannot be read at start-up, a notice and the top items of the menu tell you (save again / reload the settings / overwrite with the current settings). Settings that could not be read are never overwritten without asking. While a settings window (fine motion tuning, mouse range or audio devices) is open, the settings cannot be reloaded; close the window first.
 - While nothing is happening the app redraws about 30 times a second and skips frames that look the same. On a key, a click, a fast mouse move or lip sync it switches back to the display's refresh rate from that frame. It also stays at about 30 times a second while sleeping.
 - While hidden (**一時的に隠す**), drawing, input monitoring and audio capture all stop.
 

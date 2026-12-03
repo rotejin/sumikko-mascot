@@ -517,8 +517,11 @@ namespace SumikkoCompanion
                 }
                 const double turn = 36;
                 bool reversed = false;
-                if (petDirection >= 0 && pointer.X > petExtreme) petExtreme = pointer.X;
-                if (petDirection <= 0 && pointer.X < petExtreme && petDirection != 0) petExtreme = pointer.X;
+                // The far end of the stroke so far. Before the first stroke has a direction the
+                // point of arrival stays put, so rubbing that starts to the right counts as one
+                // that starts to the left.
+                if (petDirection > 0 && pointer.X > petExtreme) petExtreme = pointer.X;
+                if (petDirection < 0 && pointer.X < petExtreme) petExtreme = pointer.X;
                 if (petDirection == 0)
                 {
                     if (Math.Abs(pointer.X - petExtreme) > turn) { petDirection = pointer.X > petExtreme ? 1 : -1; petExtreme = pointer.X; }
