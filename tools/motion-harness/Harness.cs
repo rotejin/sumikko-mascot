@@ -189,8 +189,13 @@ internal static class Harness
                     while (at < script.Length && double.Parse(script[at].Split(':')[0], inv) <= t)
                     {
                         string[] e = script[at++].Split(':');
-                        if (e[1] == "k") key = true;
-                        else if (e[1] == "e") key = enter = true;
+                        if (e[1] == "k" || e[1] == "e")
+                        {
+                            key = true;
+                            if (e[1] == "e") enter = true;
+                            // As in the app, a key typed during a hold takes the hammering over, and let go, ends it.
+                            holdUntil = Math.Min(holdUntil, t);
+                        }
                         else if (e[1] == "c") clickUntil = t + .1;
                         else if (e[1] == "h") { key = true; holdFrom = t; holdUntil = t + double.Parse(e[2], inv); nextRepeat = t + .4; }
                         else if (e[1] == "p") { px = double.Parse(e[2], inv); py = double.Parse(e[3], inv); }
@@ -200,7 +205,8 @@ internal static class Harness
                         else if (e[1] == "strength") view.MotionStrength = double.Parse(e[2], inv);
                         else if (e[1] == "set") { string[] kv = e[2].Split('='); view.Tuning.Find(kv[0]).Set(double.Parse(kv[1], inv)); view.TuningChanged(); }
                     }
-                    if (!key && t < holdUntil && t >= nextRepeat) { key = repeat = true; nextRepeat += .075; }
+                    // As in the app (NativeSignals.RepeatLongest), a key stops hammering 5 s after it went down.
+                    if (!key && t < holdUntil && t < holdFrom + 5 && t >= nextRepeat) { key = repeat = true; nextRepeat += .075; }
                     view.Tick(t, 1.0 / 60, key, t < clickUntil, px, py, 0, false, reduced, enter, repeat);
                     log.WriteLine(string.Format(inv, "{0:0.000},{1:0.00},{2:0.00},{3:0.0},{4:0.0},{5:0.00},{6:0.00},{7:0.0},{8},{9:0.000},{10:0.000},{11:0.000}", t,
                         GetSpring(view, "headY"), GetSpring(view, "headAngle"), GetSpring(view, "lift"), GetSpring(view, "flick"),

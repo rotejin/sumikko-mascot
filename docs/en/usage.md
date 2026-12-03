@@ -44,7 +44,7 @@ If another app already uses Ctrl+Alt+C, the menu says so; turn click-through off
 
 - **Keyboard**: every key press sends the far hand to a different spot on the keyboard (it is not tied to the key you pressed). The hand grows as it rises, squashes sideways when it lands and bounces back. The wrist lags behind, and the head dips and tilts.
 - **Enter**: an extra-big hit; the eyes squeeze shut and the whole picture sinks and bounces back.
-- **Holding a key**: after about 0.4 seconds it hammers the same spot until you let go.
+- **Holding a key**: after about 0.4 seconds it hammers the same spot until you let go. It also stops when you type another key, or 5 seconds after the key went down, so that a key reported as still down after you let go cannot keep the hand shaking.
 - **Mouse**: the near hand chases your mouse quickly, overshoots a little and settles. Fast sideways moves make the wrist tilt behind. Up/down and left/right are mirrored to match the mascot, which faces you.
 - **Click**: the hand squashes and bounces back, and three short lines pop out of the mouse.
 - **Idle**: the head sways slowly, leans a little toward the pointer and sometimes tilts. Blinks come at irregular intervals and speeds, sometimes two or three in a row.

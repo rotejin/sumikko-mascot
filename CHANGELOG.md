@@ -24,6 +24,7 @@ All notable changes to this project are recorded here.
 - 「動きの細かい調整」で値を変えてすぐに画面を閉じた時や、画面を開いたままアプリを終了した時に、保存に失敗しても何も知らせなかったのを、理由を出して、もう一度保存するか尋ねるようにしました。保存しないまま閉じた変更は、次にこの画面を開いた時に保存し直します。
 - 起動時に設定を読み込めなかったあと、設定の画面（動きの細かい調整など）を開いたまま「設定を読み込み直す」を選ぶと、前回のキャラクターに戻らず、表示中のキャラクターで設定を上書きしていたのを直しました。設定の画面を開いている間は、この項目を選べません。読み込み直したキャラクターを表示できなかった時は、起動時と同じように理由を知らせます。
 - なでなでで、ポインターを右へ動かし始めると、左へ動かし始めた時より 1 回多く折り返さないと反応しなかったのを直しました。
+- キーを離したあとも Windows が押されたままと伝えてくる時（無線のキーボードの信号が途切れた時や、ほかのソフトが離した操作を受け取ってしまった時など）に、手が小刻みに震え続け、そのキーをもう一度押すまで止まらなかったのを直しました。長押しの連打は最後に押したキーだけが続け、押したままでも 5 秒で止まります。
 
 ### English
 
@@ -44,6 +45,7 @@ All notable changes to this project are recorded here.
 - A failed save of the fine motion tuning went unnoticed when its window was closed right after a change, or when the app quit with the window open. The reason is now shown, with the choice to try again, and a change closed without being saved is saved again the next time the window opens.
 - After the settings could not be read at start-up, reloading them while a settings window (such as fine motion tuning) was open kept the character on screen and saved it over the one chosen last time. The settings cannot be reloaded while a settings window is open, and a character that cannot be shown after a reload is reported with the reason, as at start-up.
 - Petting that started with the pointer moving to the right needed one more turn back than petting that started to the left.
+- When Windows went on reporting a key as down after it was let go (a lost wireless report, or another program taking the release), the hand kept shaking until that key was pressed again. Only the key pressed last now hammers, and it stops 5 seconds after it went down even if it is still held.
 
 ## [0.1.1] - 2026-11-18
 
