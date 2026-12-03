@@ -52,6 +52,49 @@ internal static class RegressionTests
             Assert(afterRelease==0,"modifiers and IME reserved states neither tap nor repeat");
             signals.PollKeyboard(k=>k==65,now+=frame);
             Assert(signals.KeyPressed,"released key can be pressed again");
+            // Windows can go on reporting a key as down after it was let go (here Enter). Typing
+            // over it must not hand the hammering back to it, and it does not hammer for good.
+            signals.PollKeyboard(k=>false,now+=frame);
+            signals.PollKeyboard(k=>k==13,now+=frame);
+            for(int i=0;i<60;i++)signals.PollKeyboard(k=>k==13,now+=frame);
+            signals.PollKeyboard(k=>k==13||k==65,now+=frame);
+            Assert(signals.KeyPressed && !signals.KeyRepeated,"a key typed over one still reported down is a new press");
+            int newer=0,handedBack=0;
+            for(int i=0;i<60;i++)
+            {
+                signals.PollKeyboard(k=>k==13||k==65,now+=frame);
+                if(signals.KeyRepeated)newer++;
+            }
+            for(int i=0;i<120;i++)
+            {
+                signals.PollKeyboard(k=>k==13,now+=frame);
+                if(signals.KeyPressed)handedBack++;
+            }
+            Assert(newer>0 && handedBack==0,"the newest held key hammers, and letting it go does not hand the hammering back to an older one");
+            signals.PollKeyboard(k=>false,now+=frame);
+            signals.PollKeyboard(k=>k==13,now+=frame);
+            double downAt=now,lastHammer=-1;
+            int late=0;
+            while(now-downAt<NativeSignals.RepeatLongest+3)
+            {
+                signals.PollKeyboard(k=>k==13,now+=frame);
+                if(!signals.KeyRepeated)continue;
+                if(now-downAt<NativeSignals.RepeatLongest)lastHammer=now;
+                else late++;
+            }
+            Assert(lastHammer>downAt+NativeSignals.RepeatLongest-.2 && late==0,
+                "a key reported down without end hammers until the longest hammering, then stops");
+            signals.PollKeyboard(k=>false,now+=frame);
+            signals.PollKeyboard(k=>k==13,now+=frame);
+            bool pressedAgain=signals.KeyPressed && signals.KeyEmphatic && !signals.KeyRepeated;
+            int hammersAgain=0;
+            for(int i=0;i<60;i++)
+            {
+                signals.PollKeyboard(k=>k==13,now+=frame);
+                if(signals.KeyRepeated)hammersAgain++;
+            }
+            Assert(pressedAgain && hammersAgain>0,"pressed again after that, the key is a new press and hammers again");
+            signals.PollKeyboard(k=>false,now+=frame);
             using(var fresh=new NativeSignals())
             {
                 int startup=0;

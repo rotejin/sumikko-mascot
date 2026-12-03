@@ -79,10 +79,16 @@ namespace SumikkoCompanion
         public bool KeyEmphatic { get; private set; }
         // True when this frame's press is a held key repeating rather than a new key going down.
         public bool KeyRepeated { get; private set; }
-        // Like the keyboard's own auto-repeat: a held key starts hammering after a short
-        // delay and keeps going until every typing key is released.
-        internal const double RepeatDelay = .4, RepeatInterval = .075;
-        private double repeatAt = double.PositiveInfinity;
+        // Like the keyboard's own auto-repeat: the key that went down last starts hammering
+        // after a short delay and keeps going while it stays down. A key left down under a
+        // newer one does not take over when the newer one is let go, and no key hammers past
+        // RepeatLongest after it went down: Windows can report a key as still down after it
+        // was let go (a lost wireless report, a tool that swallowed the release), and the hand
+        // would otherwise shake until that key was pressed again.
+        internal const double RepeatDelay = .4, RepeatInterval = .075, RepeatLongest = 5;
+        private double repeatAt = double.PositiveInfinity, repeatKeyDown;
+        // The typing key that went down last while watched, or -1.
+        private int repeatKey = -1;
         private readonly System.Diagnostics.Stopwatch keyClock = System.Diagnostics.Stopwatch.StartNew();
         public bool MousePressed { get; private set; }
         public double AudioLevel { get; private set; }
@@ -158,6 +164,7 @@ namespace SumikkoCompanion
             keyboardPrimed = false;
             buttonsPrimed = false;
             repeatAt = double.PositiveInfinity;
+            repeatKey = -1;
             KeyPressed = KeyEmphatic = KeyRepeated = false;
             MousePressed = false;
         }
@@ -649,23 +656,32 @@ namespace SumikkoCompanion
             KeyPressed = false;
             KeyEmphatic = false;
             KeyRepeated = false;
-            bool held = false, pressed = false;
+            int newest = -1;
             for (int key = 8; key <= 226; key++)
             {
                 if (!IsTypingKey(key)) continue;
                 bool down = readKey(key);
-                if (down) held = true;
                 if (keyboardPrimed && down && !previousTypingKeys[key])
                 {
-                    KeyPressed = pressed = true;
+                    KeyPressed = true;
+                    newest = key;
                     if (key == 13) KeyEmphatic = true;
                 }
                 previousTypingKeys[key] = down;
             }
             keyboardPrimed = true;
             // Only a key that went down while watched repeats; one already held at start-up does not.
-            if (pressed) repeatAt = now + RepeatDelay;
-            else if (!held) repeatAt = double.PositiveInfinity;
+            if (newest >= 0)
+            {
+                repeatKey = newest;
+                repeatKeyDown = now;
+                repeatAt = now + RepeatDelay;
+            }
+            else if (repeatKey < 0 || !previousTypingKeys[repeatKey] || now - repeatKeyDown >= RepeatLongest)
+            {
+                repeatKey = -1;
+                repeatAt = double.PositiveInfinity;
+            }
             else if (now >= repeatAt)
             {
                 KeyPressed = KeyRepeated = true;
