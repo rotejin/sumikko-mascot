@@ -5,6 +5,10 @@ All notable changes to this project are recorded here.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-03
+
+アプリの不具合を直した版です。 / Bug fixes in the app.
+
 ### 修正
 
 - 「動きの調整」の画面を、画面に収まる大きさで開くようにしました。1920×1080・150% 表示などでは、画面の上下（下の「閉じる」のボタンなど）がはみ出していました。
@@ -100,6 +104,7 @@ All notable changes to this project are recorded here.
 - English versions of the README and the guides; asset license, security policy, support and contributing guides, issue and pull request templates.
 - 298 regression checks (`verify.ps1`) and CI on GitHub Actions.
 
-[Unreleased]: https://github.com/rotejin/sumikko-mascot/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/rotejin/sumikko-mascot/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/rotejin/sumikko-mascot/releases/tag/v0.1.2
 [0.1.1]: https://github.com/rotejin/sumikko-mascot/releases/tag/v0.1.1
 [0.1.0]: https://github.com/rotejin/sumikko-mascot/releases/tag/v0.1.0
